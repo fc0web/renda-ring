@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>連打リング</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=JetBrains+Mono:wght@400;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* 左に輪の舞台（正方形のキャンバス）、右に「三つの部品・操作・記録」の縦帯、下に注記 */
+  --bg:#090b12;
+  --panel:#111522;
+  --line:#242a3e;
+  --ink:#e8eaf2;
+  --muted:#8a91aa;
+  --ring:#f2b544;
+  --cyan:#5fd3e6;
+  --bad:#ff5d7a;
+  --good:#6fe39a;
+  --display:"Dela Gothic One","Zen Kaku Gothic New","Hiragino Sans",sans-serif;
+  --body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.65}
+body{padding:20px clamp(16px,3vw,36px) 40px}
+h1,h2,h3{margin:0;text-wrap:balance}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:16px}
+.brand h1{font-family:var(--display);font-weight:400;font-size:clamp(28px,4vw,40px);letter-spacing:.04em;color:var(--ring)}
+.brand p{margin:2px 0 0;color:var(--muted)}
+.sound{display:flex;gap:8px}
+.chipbtn{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer}
+.chipbtn[aria-pressed="true"]{border-color:var(--ring);color:var(--ring)}
+
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.tab{background:transparent;border:1px solid var(--line);border-radius:10px;padding:8px 16px;cursor:pointer;color:var(--muted);text-align:left}
+.tab b{display:block;color:var(--ink);font-weight:700}
+.tab[aria-selected="true"]{border-color:var(--ring);background:rgba(242,181,68,.08)}
+.tab[aria-selected="true"] b{color:var(--ring)}
+
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,1fr);gap:20px;align-items:start}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+
+.stagewrap{display:flex;flex-direction:column;gap:10px}
+.stage{position:relative;width:100%;max-width:640px;aspect-ratio:1/1;margin:0 auto;border:1px solid var(--line);border-radius:18px;overflow:hidden;
+  background:radial-gradient(circle at 50% 50%,#171c30 0%,#0c0f1a 60%,#090b12 100%)}
+canvas{display:block;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
+.msg{max-width:640px;margin:0 auto;width:100%;min-height:3.2em;padding:8px 14px;border-left:3px solid var(--ring);background:var(--panel);border-radius:0 10px 10px 0}
+.msg.bad{border-left-color:var(--bad)}
+.msg.good{border-left-color:var(--good)}
+.stats{max-width:640px;margin:0 auto;width:100%;display:flex;flex-wrap:wrap;gap:8px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-width:96px}
+.stat span{display:block;font-size:12px;color:var(--muted)}
+.stat b{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
+
+aside{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h2{font-size:14px;letter-spacing:.08em;color:var(--muted);font-weight:500;margin-bottom:10px}
+.parts{display:grid;gap:8px}
+.part{display:grid;grid-template-columns:3.2em 1fr;gap:10px;align-items:start}
+.part .k{font-family:var(--display);font-size:13px;text-align:center;border-radius:6px;padding:2px 0}
+.k.seed{background:rgba(95,211,230,.14);color:var(--cyan)}
+.k.rule{background:rgba(242,181,68,.14);color:var(--ring)}
+.k.judge{background:rgba(111,227,154,.14);color:var(--good)}
+.part p{margin:0}
+
+.ctl{display:none;flex-direction:column;gap:10px}
+.ctl.on{display:flex}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{background:#1a2033;border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{border-color:var(--ring);color:var(--ring)}
+.btn.big{font-family:var(--display);font-size:20px;min-width:72px}
+.btn kbd{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:6px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{background:transparent;border:0;padding:7px 12px;cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:rgba(242,181,68,.14);color:var(--ring)}
+label{color:var(--muted)}
+input[type=number],select{background:#0d111d;border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:7.5em}
+select{width:auto}
+.predict{border:1px dashed var(--line);border-radius:10px;padding:10px 12px}
+.predict p{margin:0 0 8px}
+.predict.need{border-color:var(--ring);background:rgba(242,181,68,.06)}
+.switch{display:flex;align-items:center;gap:8px;color:var(--ink);cursor:pointer}
+
+.tablewrap{max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:#151a2a;color:var(--muted);font-weight:500}
+td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.pill{display:inline-block;border-radius:999px;padding:0 8px;font-size:12px}
+.pill.ok{background:rgba(111,227,154,.15);color:var(--good)}
+.pill.loop{background:rgba(95,211,230,.15);color:var(--cyan)}
+.pill.cap{background:rgba(255,93,122,.15);color:var(--bad)}
+.empty{color:var(--muted);padding:12px}
+.small{font-size:13px;color:var(--muted)}
+
+.notes{margin-top:28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.notes .card p{margin:0 0 6px;max-width:65ch}
+.notes h3{font-size:16px;margin-bottom:8px;color:var(--ring);font-weight:700}
+footer{margin-top:20px;color:var(--muted);font-size:13px}
+
+#tip{position:fixed;z-index:20;max-width:300px;pointer-events:none;background:#1b2238;border:1px solid var(--ring);border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.55;box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;transition:opacity .12s}
+#tip.on{opacity:1}
+.shake{animation:shake .18s linear infinite}
+@keyframes shake{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(1px,-1px) rotate(.4deg)}50%{transform:translate(-1px,1px) rotate(-.4deg)}75%{transform:translate(1px,1px) rotate(.2deg)}100%{transform:translate(0,0) rotate(0)}}
+@media (prefers-reduced-motion:reduce){.shake{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>連打リング</h1>
+    <p>一打で一歩。自分の手で確かめ、記録を残す。</p>
+  </div>
+  <div class="sound">
+    <button class="chipbtn" id="bgmBtn" aria-pressed="false" data-tip="円周率の数字を五音音階にした BGM を流します。">BGM 切</button>
+    <button class="chipbtn" id="sfxBtn" aria-pressed="true" data-tip="叩いた音・爆発音・ミスの音を鳴らします。">効果音 入</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="モード">
+  <button class="tab" role="tab" id="tab-A" data-mode="A" aria-selected="true" data-tip="正多角形の角を増やし、内側と外側の周の長さで π を両側から挟みます。挟みきった桁が確定して弾けます。"><b>① 多角形で π を掘る</b>頭の仕事：予想</button>
+  <button class="tab" role="tab" id="tab-B" data-mode="B" aria-selected="false" data-tip="○△□ の形が操作です。正しい形を叩いて、数を 1 まで導きます。"><b>② 形で 1 へ導く</b>頭の仕事：選択</button>
+  <button class="tab" role="tab" id="tab-C" data-mode="C" aria-selected="false" data-tip="「奇数なら a倍して b」の a と b を変えた盤です。一打で一手進み、結末が記録表に残ります。"><b>③ 規則を変えて記録する</b>頭の仕事：結末の予想</button>
+</nav>
+
+<main>
+  <section class="stagewrap" aria-label="舞台">
+    <div class="stage" id="stage"><canvas id="cv" aria-label="連打リングの舞台。クリックまたはスペースキーで叩きます。"></canvas></div>
+    <div class="stats" id="stats"></div>
+    <div class="msg" id="msg" role="status" aria-live="polite">輪をクリック（またはスペースキー）で一打。</div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>三つの部品</h2>
+      <div class="parts">
+        <div class="part" data-tip="種：終わりのない入口。作り置かず、打たれた瞬間に次を計算するので尽きません。"><span class="k seed">種</span><p id="pSeed"></p></div>
+        <div class="part" data-tip="規則：一打で一回だけ適用する操作。"><span class="k rule">規則</span><p id="pRule"></p></div>
+        <div class="part" data-tip="判定：一打ごとに結果を決め、記録表に残します。「打ち切り」も正式な結果です。"><span class="k judge">判定</span><p id="pJudge"></p></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>操作</h2>
+      <label class="switch" for="predictOn" data-tip="入れると、叩く前に結果を予想しないと進めません。連打を勉強にするための仕組みです。"><input type="checkbox" id="predictOn"> 予想してから叩く（①③）</label>
+
+      <div class="ctl" data-for="A" id="ctlA">
+        <div class="row">
+          <span class="small">角の増やし方</span>
+          <div class="seg" role="group" aria-label="角の増やし方">
+            <button id="mDouble" aria-pressed="true" data-tip="アルキメデスの方法。正6角形から始め、一打で角を倍にします。周の長さの平均だけで計算し、π を一切使いません。">倍々（π を使わない）</button>
+            <button id="mSingle" aria-pressed="false" data-tip="三角形から一打で角を一つずつ増やします。上下の値の計算に sin・tan と π を使う参考表示です。桁が確定するまでの遅さを体感できます。">一つずつ（参考）</button>
+          </div>
+        </div>
+        <div class="predict" id="predA">
+          <p>次の一打で、確定した桁は増える？</p>
+          <div class="row">
+            <button class="btn" data-pa="1">増える</button>
+            <button class="btn" data-pa="0">増えない</button>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="holdA" data-tip="押している間、連打し続けます。スペースキーの長押しでも同じです。">長押しで連打</button>
+          <button class="btn" id="resetA">はじめから</button>
+        </div>
+      </div>
+
+      <div class="ctl" data-for="B" id="ctlB">
+        <div class="row">
+          <button class="btn big" data-op="half" data-tip="○ 半分にする。偶数のときだけ使えます。">○<kbd>Z</kbd></button>
+          <button class="btn big" data-op="tri" data-tip="△ 3倍して1を足す。奇数のときだけ使えます。">△<kbd>X</kbd></button>
+          <button class="btn big" data-op="sq" data-tip="□ 奇数になるまで半分を続ける。偶数のときの近道です。">□<kbd>C</kbd></button>
+        </div>
+        <div class="row">
+          <label for="seedB">スタートの数</label>
+          <input type="number" id="seedB" min="1" max="1000000000" value="7">
+          <button class="btn" id="setB">この数で始める</button>
+          <button class="btn" id="nextB">次の数へ</button>
+        </div>
+        <p class="small">ヒント：27 から始めると 111 手かかり、途中で 9232 まで上がります。</p>
+      </div>
+
+      <div class="ctl" data-for="C" id="ctlC">
+        <div class="row">
+          <label for="aC">奇数なら</label>
+          <select id="aC"><option>3</option><option>5</option><option>7</option><option>9</option></select>
+          <label for="bC">倍して</label>
+          <select id="bC"><option>1</option><option>3</option><option>5</option><option>7</option></select>
+          <span class="small">を足す</span>
+        </div>
+        <div class="row">
+          <label for="seedC">スタートの数</label>
+          <input type="number" id="seedC" min="1" max="1000000000" value="3">
+          <button class="btn" id="setC">この数で始める</button>
+          <button class="btn" id="nextC">次の数へ</button>
+        </div>
+        <div class="predict" id="predC">
+          <p>この数の結末は？</p>
+          <div class="row">
+            <button class="btn" data-pc="reach">1 に到達</button>
+            <button class="btn" data-pc="loop">ループ</button>
+            <button class="btn" data-pc="cap">打ち切り</button>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="holdC" data-tip="押している間、一手ずつ進め続けます。数が終われば次の数へ移ります。">長押しで連打</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 id="recTitle">記録</h2>
+      <div class="tablewrap" id="recWrap"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="copyBtn" data-tip="このモードの記録表を CSV の文字としてコピーします。">記録をコピー（CSV）</button>
+        <span class="small" id="copyMsg"></span>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<section class="notes" aria-label="この見本について">
+  <div class="card">
+    <h3>尽きない仕組み</h3>
+    <p>問題を作り置かず、打たれた瞬間に次を計算します。部品は三つです。種（終わりのない入口）、規則（一打で一回だけの操作）、判定（一打ごとの結果）。</p>
+    <p>遊んだ分だけ、判定の付いた記録が表に増えていきます。</p>
+  </div>
+  <div class="card">
+    <h3>連打は歩幅</h3>
+    <p>連打そのものは勉強になりません。そこで各モードに、頭の仕事を一つずつ入れています。</p>
+    <p>①は予想（次の一打で桁が増えるか）、②は選択（○△□のどれを叩くか）、③は結末の予想です。</p>
+  </div>
+  <div class="card">
+    <h3>正直な注意</h3>
+    <p>①の π は既に知られた値を掘り出しているだけで、新しい発見ではありません。照合欄は、既知の 100 桁との答え合わせです。</p>
+    <p>新しい記録になり得るのは③です。ただし「打ち切り」は発散の証明ではありません。5n+1 の 7 のように、発散しそうに見えても証明されていない例があります。</p>
+  </div>
+  <div class="card">
+    <h3>先行例との違い</h3>
+    <p>一打で数学の構造が進む作品（Cookie Clicker Ultra の順序数、Exponential Idle、fx Clicker）や、コラッツの小品（3x+1、Collatz Clockwork）は既にあります。</p>
+    <p>この見本が足したのは、一打ごとの判定を記録表に残し、既知の値と照合する部分です。2026年11月に日本語と英語のウェブを検索した範囲では、同じ組み合わせは見当たりませんでした。</p>
+  </div>
+</section>
+<footer>記録はこのページを閉じると消えます。持ち出すときは「記録をコピー」を使ってください。キー操作：スペース＝叩く、Z／X／C＝○／△／□。</footer>
+
+<div id="tip" role="tooltip"></div>
+
+<script>
+(function(){
+"use strict";
+const PI100="1415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679";
+const RM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = id => document.getElementById(id);
+const COL = {ring:"#f2b544",cyan:"#5fd3e6",bad:"#ff5d7a",good:"#6fe39a",ink:"#e8eaf2",muted:"#8a91aa",line:"#242a3e"};
+const fmt = n => n.toLocaleString("ja-JP");
+
+/* ---------------- 状態 ---------------- */
+const S = {mode:"A", predictOn:false, sfxOn:true, bgmOn:false};
+const A = {};
+function resetA(method){
+  A.method = method || A.method || "double";
+  A.taps = 0; A.capped = false; A.pending = null; A.records = A.records || [];
+  A.predHit = A.predHit || 0; A.predAll = A.predAll || 0;
+  if(A.method === "double"){ A.n = 6; A.lo = 3; A.hi = 2*Math.sqrt(3); }
+  else { A.n = 3; A.lo = 3*Math.sin(Math.PI/3); A.hi = 3*Math.tan(Math.PI/3); }
+  A.conf = confirmed(A.lo, A.hi);
+}
+const B = {records:[]};
+function startB(seed){
+  B.seed = seed; B.n = seed; B.steps = 0; B.peak = seed; B.miss = 0;
+  B.path = [seed]; B.t0 = null; B.done = (seed === 1);
+}
+const C = {a:3, b:1, records:[], predHit:0, predAll:0};
+function startC(seed){
+  C.seed = seed; C.n = seed; C.steps = 0; C.peak = seed; C.path = [seed];
+  C.seen = new Map([[seed,0]]); C.done = false; C.result = null; C.pending = null;
+}
+
+/* 下限と上限の小数が一致した桁数。-1 は整数部も未確定 */
+function confirmed(lo, hi){
+  if(Math.floor(lo) !== Math.floor(hi)) return -1;
+  let d = 0;
+  for(let k=1;k<=15;k++){ const f = Math.pow(10,k); if(Math.floor(lo*f) === Math.floor(hi*f)) d = k; else break; }
+  return d;
+}
+function confDigits(lo, d){ if(d <= 0) return ""; return String(Math.floor(lo*Math.pow(10,d))).slice(1); }
+
+/* ---------------- 音 ---------------- */
+let ac=null, sfxGain, bgmGain, bgmTimer=null, bgmI=0;
+function ensureAudio(){
+  if(ac) { if(ac.state === "suspended") ac.resume().catch(()=>{}); return; }
+  try{
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const master = ac.createGain(); master.gain.value = 0.55; master.connect(ac.destination);
+    sfxGain = ac.createGain(); sfxGain.gain.value = 1; sfxGain.connect(master);
+    bgmGain = ac.createGain(); bgmGain.gain.value = 0; bgmGain.connect(master);
+  }catch(e){ ac = null; }
+}
+function tone(freq, dur, type, vol, when, dest){
+  if(!ac) return;
+  const t = ac.currentTime + (when||0);
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol||0.15, t+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g); g.connect(dest || sfxGain); o.start(t); o.stop(t+dur+0.05);
+}
+function noise(dur, vol, freq){
+  if(!ac) return;
+  const len = Math.floor(ac.sampleRate*dur), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i] = (Math.random()*2-1) * (1 - i/len);
+  const src = ac.createBufferSource(); src.buffer = buf;
+  const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq || 900; f.Q.value = 0.7;
+  const g = ac.createGain(); g.gain.value = vol || 0.2;
+  src.connect(f); f.connect(g); g.connect(sfxGain); src.start();
+}
+const PENTA = [0,2,4,7,9];
+const digitFreq = d => 220*Math.pow(2,(PENTA[d%5] + 12*Math.floor(d/5))/12);
+function sfx(kind, x){
+  if(!S.sfxOn || !ac) return;
+  switch(kind){
+    case "tap": tone(digitFreq(x%10)*2, 0.09, "sine", 0.12); break;
+    case "digit": { const f = digitFreq(x)*2; tone(f,0.7,"triangle",0.16); tone(f*1.5,0.7,"sine",0.09,0.03); tone(f*2,0.5,"sine",0.05,0.06); noise(0.45,0.35,1400); break; }
+    case "wrong": tone(116,0.25,"square",0.06); tone(110,0.28,"square",0.06,0.02); break;
+    case "reach": [523,659,784,1047].forEach((f,i)=>tone(f,0.5,"triangle",0.14,i*0.07)); noise(0.6,0.3,1800); break;
+    case "loop": tone(392,0.22,"triangle",0.13); tone(330,0.4,"triangle",0.13,0.18); break;
+    case "cap": tone(300,0.25,"sawtooth",0.06); tone(200,0.45,"sawtooth",0.06,0.2); break;
+    case "hover": tone(1760,0.035,"sine",0.025); break;
+    case "pick": tone(880,0.06,"sine",0.08); break;
+  }
+}
+function startBgm(){
+  ensureAudio(); if(!ac) return;
+  bgmGain.gain.setTargetAtTime(0.6, ac.currentTime, 0.6);
+  if(bgmTimer) return;
+  bgmTimer = setInterval(()=>{
+    const d = +PI100[bgmI % 100];
+    tone(digitFreq(d), 0.55, "triangle", 0.05, 0, bgmGain);
+    if(bgmI % 8 === 0){ tone(110,2.8,"sine",0.05,0,bgmGain); tone(164.8,2.8,"sine",0.03,0,bgmGain); }
+    bgmI++;
+  }, 360);
+}
+function stopBgm(){ if(ac) bgmGain.gain.setTargetAtTime(0, ac.currentTime, 0.2); clearInterval(bgmTimer); bgmTimer = null; }
+
+/* ---------------- キャンバス ---------------- */
+const cv = $("cv"), ctx = cv.getContext("2d"), stage = $("stage");
+let W=600, H=600, dpr=1;
+function resize(){
+  const r = stage.getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = r.width; H = r.height;
+  cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener("resize", resize);
+
+const parts = [];
+let shakeT = 0, flashT = 0, flashCol = COL.ring, hoverZone = null, lastTip = "";
+const center = () => ({x:W/2, y:H/2 + (S.mode==="B" ? -H*0.06 : H*0.02)});
+const radius = () => Math.min(W,H) * (S.mode==="B" ? 0.27 : 0.32);
+const shapePos = () => { const y = H*0.86, gap = Math.min(W*0.2, 110); return [{op:"half",x:W/2-gap,y},{op:"tri",x:W/2,y},{op:"sq",x:W/2+gap,y}]; };
+
+function burst(x, y, count, colors, speed){
+  const n = RM ? Math.ceil(count/4) : count;
+  for(let i=0;i<n;i++){
+    const a = Math.random()*Math.PI*2, s = (speed||4)*(0.3+Math.random());
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,decay:0.012+Math.random()*0.02,size:1+Math.random()*3,color:colors[i%colors.length]});
+  }
+}
+function fly(x, y, txt, tx, ty, color){ parts.push({kind:"fly",x,y,tx,ty,txt,life:1,decay:0.012,color}); }
+function pop(txt, color){ const c = center(); parts.push({kind:"pop",x:c.x,y:c.y,txt,life:1,decay:0.012,color}); }
+
+function polyPath(cx, cy, r, n){
+  const m = Math.min(n, 1440);
+  ctx.beginPath();
+  for(let i=0;i<=m;i++){ const a = -Math.PI/2 + i*2*Math.PI/m; const x = cx + r*Math.cos(a), y = cy + r*Math.sin(a); i ? ctx.lineTo(x,y) : ctx.moveTo(x,y); }
+  ctx.closePath();
+}
+function shapeIcon(op, x, y, s, col, lw){
+  ctx.beginPath();
+  if(op==="half") ctx.arc(x,y,s,0,Math.PI*2);
+  else if(op==="tri"){ ctx.moveTo(x,y-s*1.1); ctx.lineTo(x+s,y+s*0.75); ctx.lineTo(x-s,y+s*0.75); ctx.closePath(); }
+  else ctx.rect(x-s*0.9,y-s*0.9,s*1.8,s*1.8);
+  ctx.strokeStyle = col; ctx.lineWidth = lw || 3; ctx.stroke();
+}
+function jitter(){ return (hoverZone==="ring" && !RM) ? (Math.random()-0.5)*2.4 : 0; }
+
+function drawA(){
+  const c = center(), R = radius(), jx = jitter(), jy = jitter();
+  // 桁の帯
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.font = "600 " + Math.round(Math.min(W,H)*0.045) + "px JetBrains Mono, monospace";
+  const head = A.conf >= 0 ? "3." : "?.";
+  const digs = confDigits(A.lo, A.conf);
+  const full = head + digs + (A.capped ? "" : "?");
+  const tw = ctx.measureText(full).width;
+  let x0 = Math.max(16, W/2 - tw/2); const y0 = H*0.075;
+  ctx.fillStyle = A.conf >= 0 ? COL.ring : COL.muted; ctx.fillText(head, x0, y0); x0 += ctx.measureText(head).width;
+  ctx.fillStyle = COL.ring; ctx.fillText(digs, x0, y0); x0 += ctx.measureText(digs).width;
+  if(!A.capped){ ctx.fillStyle = COL.muted; ctx.fillText("?", x0, y0); }
+  A.stripEnd = {x: x0 + 6, y: y0};
+  // 本物の円（点線）
+  ctx.setLineDash([3,6]); ctx.strokeStyle = "rgba(138,145,170,.35)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(c.x, c.y, R, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+  // 外側の多角形
+  const Rout = R / Math.cos(Math.PI / Math.min(A.n,1440));
+  polyPath(c.x+jx, c.y+jy, Rout, A.n); ctx.strokeStyle = "rgba(95,211,230,.75)"; ctx.lineWidth = 1.6; ctx.stroke();
+  // 内側の多角形
+  polyPath(c.x+jx, c.y+jy, R, A.n);
+  ctx.fillStyle = "rgba(242,181,68,.06)"; ctx.fill();
+  ctx.shadowColor = COL.ring; ctx.shadowBlur = 14 + flashT*30;
+  ctx.strokeStyle = COL.ring; ctx.lineWidth = 2.4; ctx.stroke(); ctx.shadowBlur = 0;
+  // 頂点の粒（角が少ないとき）
+  if(A.n <= 96){ ctx.fillStyle = COL.ring; for(let i=0;i<A.n;i++){ const a=-Math.PI/2+i*2*Math.PI/A.n; ctx.beginPath(); ctx.arc(c.x+jx+R*Math.cos(a), c.y+jy+R*Math.sin(a), 2.4, 0, Math.PI*2); ctx.fill(); } }
+  // 中央
+  ctx.textAlign = "center";
+  ctx.fillStyle = COL.ink; ctx.font = Math.round(Math.min(W,H)*0.07) + "px 'Dela Gothic One', sans-serif";
+  ctx.fillText(fmt(A.n), c.x, c.y - R*0.12);
+  ctx.font = Math.round(Math.min(W,H)*0.032) + "px 'Zen Kaku Gothic New', sans-serif"; ctx.fillStyle = COL.muted;
+  ctx.fillText("角形", c.x, c.y + R*0.08);
+  ctx.font = Math.round(Math.min(W,H)*0.028) + "px JetBrains Mono, monospace";
+  ctx.fillStyle = COL.cyan; ctx.fillText("上 " + A.hi.toFixed(10), c.x, c.y + R*0.3);
+  ctx.fillStyle = COL.ring; ctx.fillText("下 " + A.lo.toFixed(10), c.x, c.y + R*0.42);
+}
+
+function drawOrbit(st, c, R){
+  const p = st.path, peak = Math.max(st.peak, 2), L = p.length;
+  if(L < 2) return;
+  const lp = Math.log(peak);
+  const turn = Math.max(40, L);
+  ctx.beginPath();
+  for(let i=0;i<L;i++){
+    const a = -Math.PI/2 + i*2*Math.PI/turn;
+    const rr = R*(0.62 + 0.55*Math.log(Math.max(p[i],1))/lp);
+    const x = c.x + rr*Math.cos(a), y = c.y + rr*Math.sin(a);
+    i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+  }
+  ctx.strokeStyle = "rgba(95,211,230,.8)"; ctx.lineWidth = 1.6; ctx.shadowColor = COL.cyan; ctx.shadowBlur = 8; ctx.stroke(); ctx.shadowBlur = 0;
+  const i = L-1, a = -Math.PI/2 + i*2*Math.PI/turn, rr = R*(0.62 + 0.55*Math.log(Math.max(p[i],1))/lp);
+  ctx.fillStyle = COL.cyan; ctx.beginPath(); ctx.arc(c.x+rr*Math.cos(a), c.y+rr*Math.sin(a), 4, 0, Math.PI*2); ctx.fill();
+}
+
+function drawBC(st){
+  const c = center(), R = radius(), jx = jitter(), jy = jitter();
+  drawOrbit(st, c, R);
+  ctx.beginPath(); ctx.arc(c.x+jx, c.y+jy, R*0.5, 0, Math.PI*2);
+  ctx.fillStyle = "rgba(242,181,68,.05)"; ctx.fill();
+  ctx.shadowColor = flashT>0 ? flashCol : COL.ring; ctx.shadowBlur = 16 + flashT*36;
+  ctx.strokeStyle = flashT>0.05 ? flashCol : COL.ring; ctx.lineWidth = 3; ctx.stroke(); ctx.shadowBlur = 0;
+  const s = fmt(st.n);
+  const fs = Math.min(Math.min(W,H)*0.1, (R*0.9)/(Math.max(s.length,2)*0.62));
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = st.n % 2 === 0 ? COL.ink : COL.ring;
+  ctx.font = Math.round(fs) + "px 'Dela Gothic One', sans-serif";
+  ctx.fillText(s, c.x+jx, c.y+jy - R*0.05);
+  ctx.font = Math.round(Math.min(W,H)*0.027) + "px 'Zen Kaku Gothic New', sans-serif"; ctx.fillStyle = COL.muted;
+  ctx.fillText(st.done ? "叩くと次の数へ" : (st.n % 2 === 0 ? "偶数" : "奇数") + " · " + st.steps + " 手", c.x, c.y + R*0.28);
+  ctx.font = Math.round(Math.min(W,H)*0.03) + "px 'Zen Kaku Gothic New', sans-serif"; ctx.fillStyle = COL.muted;
+  ctx.fillText(S.mode==="B" ? "種 " + fmt(st.seed) : C.a + "n+" + C.b + " · 種 " + fmt(st.seed), c.x, H*0.07);
+  if(S.mode === "B"){
+    shapePos().forEach(p=>{
+      const s2 = Math.min(W,H)*0.05, hov = hoverZone === p.op;
+      ctx.shadowColor = COL.ring; ctx.shadowBlur = hov ? 18 : 6;
+      shapeIcon(p.op, p.x + (hov && !RM ? (Math.random()-0.5)*2 : 0), p.y, s2, hov ? COL.ring : COL.ink, 3);
+      ctx.shadowBlur = 0;
+      ctx.font = "12px 'Zen Kaku Gothic New', sans-serif"; ctx.fillStyle = COL.muted;
+      ctx.fillText(p.op==="half" ? "半分" : p.op==="tri" ? "3倍+1" : "奇数まで半分", p.x, p.y + s2 + 16);
+    });
+  }
+}
+
+function frame(){
+  ctx.save();
+  ctx.clearRect(0,0,W,H);
+  if(shakeT > 0 && !RM){ ctx.translate((Math.random()-0.5)*10*shakeT, (Math.random()-0.5)*10*shakeT); }
+  if(S.mode === "A") drawA(); else drawBC(S.mode === "B" ? B : C);
+  // 粒
+  for(let i=parts.length-1;i>=0;i--){
+    const p = parts[i];
+    if(p.kind === "fly"){
+      p.x += (p.tx - p.x)*0.07; p.y += (p.ty - p.y)*0.07; p.life -= p.decay;
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life*1.6));
+      ctx.fillStyle = p.color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = Math.round(24 + 40*p.life) + "px 'Dela Gothic One', sans-serif";
+      ctx.shadowColor = p.color; ctx.shadowBlur = 20; ctx.fillText(p.txt, p.x, p.y); ctx.shadowBlur = 0;
+    } else if(p.kind === "pop"){
+      p.life -= p.decay;
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = Math.round(30 + (1-p.life)*40) + "px 'Dela Gothic One', sans-serif";
+      ctx.shadowColor = p.color; ctx.shadowBlur = 24; ctx.fillText(p.txt, p.x, p.y - (1-p.life)*60); ctx.shadowBlur = 0;
+    } else {
+      p.x += p.vx; p.y += p.vy; p.vx *= 0.97; p.vy = p.vy*0.97 + 0.03; p.life -= p.decay;
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+    }
+    if(p.life <= 0) parts.splice(i,1);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  shakeT = Math.max(0, shakeT - 0.05); flashT = Math.max(0, flashT - 0.03);
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- ①多角形 ---------------- */
+function tapA(){
+  if(A.capped){ say("この方法の上限に達しています。「はじめから」か、角の増やし方を切り替えてください。", "bad"); sfx("cap"); return; }
+  if(S.predictOn && A.pending === null){ needPredict("A"); return; }
+  const before = A.conf;
+  if(A.method === "double"){
+    const P = 2*A.hi*A.lo/(A.hi + A.lo); const p = Math.sqrt(A.lo*P);
+    A.hi = P; A.lo = p; A.n *= 2;
+  } else {
+    A.n += 1; A.lo = A.n*Math.sin(Math.PI/A.n); A.hi = A.n*Math.tan(Math.PI/A.n);
+  }
+  A.taps++;
+  A.conf = Math.max(before, confirmed(A.lo, A.hi));
+  const after = A.conf, c = center(), R = radius();
+  let predMsg = "";
+  if(A.pending !== null){
+    const hit = (after > before) === (A.pending === 1);
+    A.predAll++; if(hit) A.predHit++;
+    predMsg = hit ? "予想は当たり。" : "予想は外れ。";
+    A.pending = null;
+  }
+  if(after > before){
+    for(let d = Math.max(before+1,0); d <= after; d++){
+      const ch = d === 0 ? "3" : String(Math.floor(A.lo*Math.pow(10,d))).slice(-1);
+      const known = d === 0 ? "3" : PI100[d-1];
+      A.records.push({d, ch, n:A.n, taps:A.taps, method:A.method, ok: ch === known});
+      fly(c.x, c.y, ch, A.stripEnd ? A.stripEnd.x : W/2, A.stripEnd ? A.stripEnd.y : 40, COL.ring);
+      burst(c.x, c.y, 90, [COL.ring, "#ffe1a1", COL.cyan, "#fff"], 7);
+      sfx("digit", +ch);
+    }
+    flashT = 1;
+    say(predMsg + (after === 0 ? "整数部の 3 が確定しました。" : "小数第" + after + "位まで確定しました（" + fmt(A.n) + " 角形・" + A.taps + " 打目）。"), "good");
+  } else {
+    const m = Math.min(A.n, 24);
+    for(let i=0;i<m;i++){ const a = -Math.PI/2 + i*2*Math.PI/m; burst(c.x + R*Math.cos(a), c.y + R*Math.sin(a), 3, [COL.ring, COL.cyan], 2); }
+    sfx("tap", A.taps);
+    say(predMsg + "まだ挟みきれていません。上と下の差は " + (A.hi - A.lo).toExponential(2) + "。", "");
+  }
+  if(A.method === "double" && ((A.hi - A.lo) < 4e-15 || A.n > 6*Math.pow(2,26))){
+    A.capped = true;
+    A.records.push({d:"—", ch:"打ち切り", n:A.n, taps:A.taps, method:A.method, ok:null});
+    sfx("cap");
+    say("倍精度の計算の上限に達したので、ここで打ち切りました。これも記録の一つです。小数第" + A.conf + "位まで確定。", "bad");
+  }
+  updateUI();
+}
+
+/* ---------------- ②形で1へ ---------------- */
+function opB(op){
+  if(B.done){ startB(B.seed + 1); $("seedB").value = B.seed; say("次の数 " + fmt(B.seed) + " に進みました。", ""); updateUI(); return; }
+  if(B.t0 === null) B.t0 = performance.now();
+  const n = B.n, c = center();
+  const bad = (op === "half" || op === "sq") ? n % 2 !== 0 : n % 2 === 0;
+  if(bad){
+    B.miss++; shakeT = 1; flashT = 1; flashCol = COL.bad; sfx("wrong");
+    burst(c.x, c.y, 18, [COL.bad], 3);
+    say(op === "tri" ? "△（3倍して1）は奇数のときだけ。今の数は偶数です。" : "○ と □ は偶数のときだけ。今の数は奇数です。", "bad");
+    updateUI(); return;
+  }
+  if(op === "half"){ B.n = n/2; B.steps++; B.path.push(B.n); }
+  else if(op === "tri"){ B.n = 3*n + 1; B.steps++; B.path.push(B.n); }
+  else { let m = n; while(m % 2 === 0){ m /= 2; B.steps++; B.path.push(m); } B.n = m; }
+  B.peak = Math.max(B.peak, B.n);
+  flashCol = COL.ring; flashT = 0.5;
+  burst(c.x, c.y, 26, [COL.ring, COL.cyan, "#fff"], 4);
+  sfx("tap", B.steps);
+  if(B.n === 1){
+    B.done = true;
+    const sec = (performance.now() - B.t0)/1000;
+    B.records.push({seed:B.seed, steps:B.steps, peak:B.peak, miss:B.miss, sec});
+    burst(c.x, c.y, 220, [COL.ring, COL.good, COL.cyan, "#fff"], 9); flashT = 1; flashCol = COL.good;
+    pop("到達", COL.good); sfx("reach");
+    say("1 に到達。" + B.steps + " 手、最大 " + fmt(B.peak) + "、ミス " + B.miss + " 回、" + sec.toFixed(1) + " 秒。何か叩くと次の数へ。", "good");
+  } else {
+    say(fmt(n) + " → " + fmt(B.n) + "。", "");
+  }
+  updateUI();
+}
+
+/* ---------------- ③規則を変える ---------------- */
+const LABEL = {reach:"1 に到達", loop:"ループ", cap:"打ち切り"};
+function stepC(){
+  if(C.done){ startC(C.seed + 1); $("seedC").value = C.seed; say("次の数 " + fmt(C.seed) + " に進みました。", ""); updateUI(); return; }
+  if(S.predictOn && C.steps === 0 && C.pending === null){ needPredict("C"); return; }
+  const c = center();
+  const n = C.n;
+  C.n = n % 2 === 0 ? n/2 : C.a*n + C.b;
+  C.steps++; C.path.push(C.n); C.peak = Math.max(C.peak, C.n);
+  let result = null, info = "";
+  if(C.n === 1){ result = "reach"; }
+  else if(C.seen.has(C.n)){
+    const L = C.steps - C.seen.get(C.n);
+    let m = C.n, mn = C.n; for(let i=0;i<L;i++){ m = m % 2 === 0 ? m/2 : C.a*m + C.b; mn = Math.min(mn, m); }
+    result = "loop"; info = "周期 " + L + "・最小 " + fmt(mn);
+  }
+  else if(C.steps >= 1000 || C.n > 9e15/(C.a + 1)){ result = "cap"; info = C.steps >= 1000 ? "1000 手" : "数の上限"; }
+  C.seen.set(C.n, C.steps);
+  if(result){
+    C.done = true; C.result = result;
+    let pr = null;
+    if(C.pending !== null){ pr = C.pending === result; C.predAll++; if(pr) C.predHit++; }
+    C.records.push({rule: C.a + "n+" + C.b, seed:C.seed, result, info, steps:C.steps, peak:C.peak, pred:pr});
+    const col = result === "reach" ? COL.good : result === "loop" ? COL.cyan : COL.bad;
+    burst(c.x, c.y, result === "cap" ? 60 : 200, [col, "#fff", COL.ring], result === "cap" ? 4 : 9);
+    flashT = 1; flashCol = col; pop(LABEL[result], col); sfx(result === "reach" ? "reach" : result);
+    say((pr === null ? "" : pr ? "予想は当たり。" : "予想は外れ。") + "種 " + fmt(C.seed) + " は「" + LABEL[result] + "」" + (info ? "（" + info + "）" : "") + "。" + C.steps + " 手、最大 " + fmt(C.peak) + "。叩くと次の数へ。", result === "cap" ? "bad" : "good");
+  } else {
+    flashCol = COL.ring; flashT = 0.4;
+    burst(c.x, c.y, 14, [COL.ring, COL.cyan], 3);
+    sfx("tap", C.steps);
+    say(fmt(n) + " → " + fmt(C.n) + "（" + C.steps + " 手目）", "");
+  }
+  updateUI();
+}
+
+/* ---------------- 予想 ---------------- */
+function needPredict(m){
+  const el = $(m === "A" ? "predA" : "predC");
+  el.classList.add("need");
+  say("先に予想を選んでください。予想してから叩くと、当たり外れがすぐ分かります。", "bad");
+  sfx("wrong");
+}
+document.querySelectorAll("[data-pa]").forEach(b => b.addEventListener("click", () => {
+  ensureAudio(); A.pending = +b.dataset.pa; $("predA").classList.remove("need"); sfx("pick");
+  say("予想「" + (A.pending ? "増える" : "増えない") + "」。輪を叩いてください。", ""); updateUI();
+}));
+document.querySelectorAll("[data-pc]").forEach(b => b.addEventListener("click", () => {
+  ensureAudio();
+  if(C.done){ startC(C.seed + 1); $("seedC").value = C.seed; }
+  if(C.steps > 0){ say("予想は数の始めにだけ選べます。「次の数へ」で始めてください。", "bad"); return; }
+  C.pending = b.dataset.pc; $("predC").classList.remove("need"); sfx("pick");
+  say("予想「" + LABEL[C.pending] + "」。輪を叩いて進めてください。", ""); updateUI();
+}));
+
+/* ---------------- 表示の更新 ---------------- */
+function say(t, kind){ const m = $("msg"); m.textContent = t; m.className = "msg" + (kind ? " " + kind : ""); }
+function stat(label, val){ return '<div class="stat"><span>' + label + '</span><b>' + val + '</b></div>'; }
+function esc(s){ return String(s).replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch])); }
+
+function updateUI(){
+  const m = S.mode;
+  document.querySelectorAll(".ctl").forEach(el => el.classList.toggle("on", el.dataset.for === m));
+  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.mode === m)));
+  $("predA").style.display = S.predictOn ? "" : "none";
+  $("predC").style.display = S.predictOn ? "" : "none";
+  document.querySelectorAll("[data-pa]").forEach(b => b.classList.toggle("primary", A.pending === +b.dataset.pa));
+  document.querySelectorAll("[data-pc]").forEach(b => b.classList.toggle("primary", C.pending === b.dataset.pc));
+  let html = "", rec = "";
+  if(m === "A"){
+    $("pSeed").textContent = "角の数 n。いまは " + fmt(A.n) + " 角形。";
+    $("pRule").textContent = A.method === "double"
+      ? "一打で角を倍にする。内側と外側の周の長さの平均だけで計算し、π は使わない（アルキメデスの方法）。"
+      : "一打で角を一つ増やす。上下の値は n·sin(π/n) と n·tan(π/n)（参考：計算に π を使う）。";
+    $("pJudge").textContent = A.capped ? "倍精度の上限に達したので打ち切り。" : "下限と上限の小数が一致した桁を確定とする。いま " + (A.conf < 0 ? "整数部も未確定" : A.conf === 0 ? "整数部 3 のみ確定" : "小数第" + A.conf + "位まで確定") + "。";
+    html = stat("角の数", fmt(A.n)) + stat("打数", A.taps) + stat("確定した桁", A.conf < 0 ? "なし" : A.conf) + stat("上と下の差", (A.hi - A.lo).toExponential(2)) + (A.predAll ? stat("予想の当たり", A.predHit + " / " + A.predAll) : "");
+    $("recTitle").textContent = "記録（確定した桁）";
+    rec = A.records.length ? '<table><thead><tr><th>桁</th><th>数字</th><th>角の数</th><th>打数</th><th>方法</th><th>照合</th></tr></thead><tbody>' +
+      A.records.slice().reverse().map(r => '<tr><td class="num">' + (r.d === 0 ? "整数部" : r.d) + '</td><td class="num">' + esc(r.ch) + '</td><td class="num">' + fmt(r.n) + '</td><td class="num">' + r.taps + '</td><td>' + (r.method === "double" ? "倍々" : "一つずつ") + '</td><td>' +
+      (r.ok === null ? '<span class="pill cap">打ち切り</span>' : r.ok ? '<span class="pill ok">既知の値と一致</span>' : '<span class="pill cap">不一致</span>') + '</td></tr>').join("") + '</tbody></table>'
+      : '<p class="empty">まだ確定した桁はありません。輪を叩いて角を増やしてください。</p>';
+  } else if(m === "B"){
+    $("pSeed").textContent = "スタートの数。いまは " + fmt(B.seed) + "。到達したら次の数へ進む。";
+    $("pRule").textContent = "○ 半分（偶数のとき）、△ 3倍して1（奇数のとき）、□ 奇数になるまで半分。形の選び方があなたの仕事。";
+    $("pJudge").textContent = "1 に着いたら到達。使えない形を叩くとミスとして数える。";
+    html = stat("いまの数", fmt(B.n)) + stat("手数", B.steps) + stat("最大", fmt(B.peak)) + stat("ミス", B.miss);
+    $("recTitle").textContent = "記録（到達した数）";
+    rec = B.records.length ? '<table><thead><tr><th>種</th><th>手数</th><th>最大</th><th>ミス</th><th>秒</th></tr></thead><tbody>' +
+      B.records.slice().reverse().map(r => '<tr><td class="num">' + fmt(r.seed) + '</td><td class="num">' + r.steps + '</td><td class="num">' + fmt(r.peak) + '</td><td class="num">' + r.miss + '</td><td class="num">' + r.sec.toFixed(1) + '</td></tr>').join("") + '</tbody></table>'
+      : '<p class="empty">まだ到達した数はありません。下の ○△□ を叩いて 7 を 1 まで導いてください。</p>';
+  } else {
+    $("pSeed").textContent = "スタートの数。いまは " + fmt(C.seed) + "。結末が出たら次の数へ。";
+    $("pRule").textContent = "偶数なら半分、奇数なら " + C.a + " 倍して " + C.b + " を足す（" + C.a + "n+" + C.b + "）。一打で一手。";
+    $("pJudge").textContent = "1 に到達／ループ（同じ数に戻った）／打ち切り（1000 手か、数が計算の上限を超えた）。";
+    const cnt = {reach:0, loop:0, cap:0}; C.records.forEach(r => cnt[r.result]++);
+    html = stat("いまの数", fmt(C.n)) + stat("手数", C.steps) + stat("到達", cnt.reach) + stat("ループ", cnt.loop) + stat("打ち切り", cnt.cap) + (C.predAll ? stat("予想の当たり", C.predHit + " / " + C.predAll) : "");
+    $("recTitle").textContent = "記録（" + C.records.length + " 件）";
+    rec = C.records.length ? '<table><thead><tr><th>規則</th><th>種</th><th>結末</th><th>手数</th><th>最大</th><th>予想</th></tr></thead><tbody>' +
+      C.records.slice().reverse().map(r => '<tr><td>' + r.rule + '</td><td class="num">' + fmt(r.seed) + '</td><td><span class="pill ' + (r.result === "reach" ? "ok" : r.result) + '">' + LABEL[r.result] + '</span> <span class="small">' + esc(r.info) + '</span></td><td class="num">' + r.steps + '</td><td class="num">' + fmt(r.peak) + '</td><td>' + (r.pred === null ? "—" : r.pred ? "当たり" : "外れ") + '</td></tr>').join("") + '</tbody></table>'
+      : '<p class="empty">まだ記録はありません。輪を叩いて種 ' + fmt(C.seed) + ' を進めてください。5n+1 にすると、ループや打ち切りが現れます。</p>';
+  }
+  $("stats").innerHTML = html;
+  $("recWrap").innerHTML = rec;
+}
+
+/* ---------------- 入力 ---------------- */
+function mainTap(){
+  ensureAudio();
+  if(S.mode === "A") tapA();
+  else if(S.mode === "C") stepC();
+  else if(B.done) opB("half");
+  else say("輪の下の ○ △ □ を叩いてください（キーは Z・X・C）。", "");
+}
+function canvasPoint(e){ const r = cv.getBoundingClientRect(); return {x:e.clientX - r.left, y:e.clientY - r.top}; }
+cv.addEventListener("pointerdown", e => {
+  ensureAudio();
+  const p = canvasPoint(e);
+  if(S.mode === "B"){
+    const s = Math.min(W,H)*0.07;
+    const hit = shapePos().find(q => Math.hypot(q.x - p.x, q.y - p.y) < s);
+    if(hit){ opB(hit.op); return; }
+  }
+  mainTap();
+});
+cv.addEventListener("pointermove", e => {
+  const p = canvasPoint(e), c = center(), R = radius();
+  let z = null, t = "";
+  if(S.mode === "B"){
+    const s = Math.min(W,H)*0.07;
+    const hit = shapePos().find(q => Math.hypot(q.x - p.x, q.y - p.y) < s);
+    if(hit){ z = hit.op; t = hit.op === "half" ? "○ 半分にする（偶数のとき）" : hit.op === "tri" ? "△ 3倍して1（奇数のとき）" : "□ 奇数になるまで半分（偶数のとき）"; }
+  }
+  if(!z){
+    const d = Math.hypot(p.x - c.x, p.y - c.y);
+    if(S.mode === "A"){
+      if(p.y < H*0.13){ z = "strip"; t = "確定した桁。下限と上限の小数が一致したところまでを並べ、? はまだ挟みきれていない桁です。"; }
+      else if(Math.abs(d - R) < 18){ z = "ring"; t = "金色が内側の多角形（下限）、水色が外側の多角形（上限）、点線が本物の円。π は二つの周の長さの間にあります。"; }
+      else if(d < R*0.7){ z = "center"; t = "いまの角の数と、π を挟む上と下の値（直径 1 の円での周の長さ）。"; }
+    } else {
+      if(d < R*0.55){ z = "ring"; t = "いまの数。金色は奇数、白は偶数。叩くと一手進みます。"; }
+      else if(d < R*1.25){ z = "orbit"; t = "水色の線は、これまでの数の軌跡（外ほど大きい数、対数目盛）。"; }
+    }
+  }
+  if(z !== hoverZone && z) sfx("hover");
+  hoverZone = z;
+  if(t){ showTip(t, e.clientX, e.clientY); } else hideTip();
+});
+cv.addEventListener("pointerleave", () => { hoverZone = null; hideTip(); });
+
+let holdTimer = null;
+function holdStart(fn){ return e => { e.preventDefault(); ensureAudio(); fn(); clearInterval(holdTimer); holdTimer = setInterval(fn, 75); }; }
+function holdEnd(){ clearInterval(holdTimer); holdTimer = null; }
+[["holdA", tapA], ["holdC", stepC]].forEach(([id, fn]) => {
+  const b = $(id);
+  b.addEventListener("pointerdown", holdStart(fn));
+  ["pointerup","pointerleave","pointercancel"].forEach(ev => b.addEventListener(ev, holdEnd));
+  b.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); ensureAudio(); fn(); } });
+});
+document.querySelectorAll("[data-op]").forEach(b => b.addEventListener("click", () => { ensureAudio(); opB(b.dataset.op); }));
+
+document.addEventListener("keydown", e => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  if(tag === "input" || tag === "select" || tag === "textarea") return;
+  if(e.key === " "){ e.preventDefault(); mainTap(); return; }
+  if(S.mode === "B"){
+    const k = e.key.toLowerCase();
+    const op = (k === "z" || k === "1") ? "half" : (k === "x" || k === "2") ? "tri" : (k === "c" || k === "3") ? "sq" : null;
+    if(op){ ensureAudio(); opB(op); }
+  }
+});
+
+function setMode(m, fromHash){
+  S.mode = m; hoverZone = null; parts.length = 0;
+  if(!fromHash){ try{ history.replaceState(null, "", "#" + ({A:"polygon",B:"collatz",C:"rules"})[m]); }catch(e){} }
+  say(m === "A" ? "輪をクリック（またはスペースキー）で一打。角が増えて π を両側から挟みます。"
+    : m === "B" ? "○△□ を叩いて、真ん中の数を 1 まで導いてください。"
+    : "輪を叩くと一手進みます。a と b を変えると、別の盤になります。", "");
+  updateUI();
+}
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => { ensureAudio(); setMode(t.dataset.mode); }));
+window.addEventListener("hashchange", fromHashMode);
+function fromHashMode(){ const h = location.hash.slice(1); const m = {polygon:"A", collatz:"B", rules:"C"}[h]; if(m && m !== S.mode) setMode(m, true); }
+
+$("mDouble").addEventListener("click", () => { A.records = []; resetA("double"); $("mDouble").setAttribute("aria-pressed","true"); $("mSingle").setAttribute("aria-pressed","false"); say("倍々（π を使わない）で始めます。正6角形から。", ""); updateUI(); });
+$("mSingle").addEventListener("click", () => { A.records = []; resetA("single"); $("mSingle").setAttribute("aria-pressed","true"); $("mDouble").setAttribute("aria-pressed","false"); say("一つずつ（参考）で始めます。三角形から。整数部の 3 が確定するまで何打かかるか試してください。", ""); updateUI(); });
+$("resetA").addEventListener("click", () => { A.records = []; A.predHit = 0; A.predAll = 0; resetA(A.method); say("はじめからやり直します。", ""); updateUI(); });
+
+function clampSeed(v){ v = Math.floor(+v); return (v >= 1 && v <= 1e9) ? v : null; }
+$("setB").addEventListener("click", () => { const v = clampSeed($("seedB").value); if(!v){ say("1 から 10億 までの整数を入れてください。", "bad"); return; } startB(v); say("種 " + fmt(v) + " で始めます。", ""); updateUI(); });
+$("nextB").addEventListener("click", () => { startB(B.seed + 1); $("seedB").value = B.seed; say("次の数 " + fmt(B.seed) + " に進みました。", ""); updateUI(); });
+$("setC").addEventListener("click", () => { const v = clampSeed($("seedC").value); if(!v){ say("1 から 10億 までの整数を入れてください。", "bad"); return; } startC(v); say("種 " + fmt(v) + " で始めます。", ""); updateUI(); });
+$("nextC").addEventListener("click", () => { startC(C.seed + 1); $("seedC").value = C.seed; say("次の数 " + fmt(C.seed) + " に進みました。", ""); updateUI(); });
+["aC","bC"].forEach(id => $(id).addEventListener("change", () => {
+  C.a = +$("aC").value; C.b = +$("bC").value; startC(+$("seedC").value || 3);
+  say("規則を " + C.a + "n+" + C.b + " に変えました。種 " + fmt(C.seed) + " から始めます。", ""); updateUI();
+}));
+$("predictOn").addEventListener("change", e => { S.predictOn = e.target.checked; A.pending = null; if(C.steps === 0) C.pending = null; updateUI(); });
+
+$("bgmBtn").addEventListener("click", () => {
+  S.bgmOn = !S.bgmOn; $("bgmBtn").setAttribute("aria-pressed", String(S.bgmOn)); $("bgmBtn").textContent = S.bgmOn ? "BGM 入" : "BGM 切";
+  S.bgmOn ? startBgm() : stopBgm();
+});
+$("sfxBtn").addEventListener("click", () => {
+  ensureAudio(); S.sfxOn = !S.sfxOn; $("sfxBtn").setAttribute("aria-pressed", String(S.sfxOn)); $("sfxBtn").textContent = S.sfxOn ? "効果音 入" : "効果音 切";
+});
+
+$("copyBtn").addEventListener("click", () => {
+  let rows;
+  if(S.mode === "A") rows = [["桁","数字","角の数","打数","方法","照合"]].concat(A.records.map(r => [r.d === 0 ? "整数部" : r.d, r.ch, r.n, r.taps, r.method === "double" ? "倍々" : "一つずつ", r.ok === null ? "打ち切り" : r.ok ? "一致" : "不一致"]));
+  else if(S.mode === "B") rows = [["種","手数","最大","ミス","秒"]].concat(B.records.map(r => [r.seed, r.steps, r.peak, r.miss, r.sec.toFixed(1)]));
+  else rows = [["規則","種","結末","詳細","手数","最大","予想"]].concat(C.records.map(r => [r.rule, r.seed, LABEL[r.result], r.info, r.steps, r.peak, r.pred === null ? "" : r.pred ? "当たり" : "外れ"]));
+  const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g,'""') + '"').join(",")).join("\n");
+  const done = ok => { $("copyMsg").textContent = ok ? (rows.length - 1) + " 行をコピーしました。" : "コピーできませんでした。ブラウザの設定を確認してください。"; };
+  try{ navigator.clipboard.writeText(csv).then(() => done(true), () => done(false)); }catch(e){ done(false); }
+});
+
+/* ---------------- ホバー説明 ---------------- */
+const tip = $("tip");
+function showTip(t, x, y){
+  if(t !== lastTip){ tip.textContent = t; lastTip = t; }
+  tip.classList.add("on");
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(window.innerWidth - w - 8, x + 14) + "px";
+  tip.style.top = Math.min(window.innerHeight - h - 8, y + 16) + "px";
+}
+function hideTip(){ tip.classList.remove("on"); lastTip = ""; }
+document.addEventListener("mouseover", e => {
+  const el = e.target.closest && e.target.closest("[data-tip]"); if(!el) return;
+  if(!el.classList.contains("shake")){ el.classList.add("shake"); sfx("hover"); }
+  showTip(el.dataset.tip, e.clientX, e.clientY);
+});
+document.addEventListener("mousemove", e => {
+  const el = e.target.closest && e.target.closest("[data-tip]");
+  if(el) showTip(el.dataset.tip, e.clientX, e.clientY);
+});
+document.addEventListener("mouseout", e => {
+  const el = e.target.closest && e.target.closest("[data-tip]");
+  if(el && !el.contains(e.relatedTarget)){ el.classList.remove("shake"); hideTip(); }
+});
+
+/* ---------------- 開始 ---------------- */
+resetA("double");
+startB(7);
+startC(3);
+resize();
+fromHashMode();
+updateUI();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
